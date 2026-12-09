@@ -306,5 +306,48 @@ print("Koniec pracy")
 # 9.1: Uruchom dwa wątki, które wypisują liczby 1-5 z opóźnieniem 0.3s. Zaobserwuj
 # przeplatanie.
 
+import threading
+import time
+
+def licz(nazwa):
+    for i in range(1, 6):
+        print(f"{nazwa}: {i}")
+        time.sleep(0.3)
+
+w1 = threading.Thread(target=licz, args=("A",))
+w2 = threading.Thread(target=licz, args=("B",))
+w1.start()
+w2.start()
+w1.join()
+w2.join()
+
+# A: 1
+# B: 1
+# A: 2
+# B: 2
+# ...
+# A: 5
+# B: 5
+# (kolejnosc A i B moze sie roznic, bo oba watki pisza w tych samych chwilach)
+
 # 9.2*: Stwórz wątek-demon, który co sekundę wypisuje "tik". Główny
 # program niech działa 3 sekundy i się kończy.
+
+import threading
+import time
+
+def zegar():
+    while True:
+        print("tik")
+        time.sleep(1)
+
+d = threading.Thread(target=zegar, daemon=True)
+d.start()
+time.sleep(3)
+print("Koniec")
+
+# tik
+# tik
+# tik
+# Koniec
+# (demon ginie razem z programem, wiec po Koniec nic juz sie nie wypisze)
