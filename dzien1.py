@@ -1495,3 +1495,131 @@ print(suma_cyfr(9005))                      # 14
 #                 = 4 + 3 + suma_cyfr(12)
 #                 = 4 + 3 + 2 + suma_cyfr(1)
 #                 = 4 + 3 + 2 + 1 = 10
+
+# ------------------------------------------------------------------------------
+# 3.6 Optymalizacja funkcji przez cache
+# ------------------------------------------------------------------------------
+
+# @lru_cache zapamietuje wyniki funkcji dla danych argumentow
+# drugie wywolanie z tymi samymi argumentami nie liczy od nowa, tylko bierze wynik z pamieci
+# LRU = Least Recently Used, czyli "najdawniej uzywany" (szczegoly przy maxsize nizej)
+# znak @ nad funkcja oznacza, ze to jest dekorator
+
+from functools import lru_cache
+
+@lru_cache(maxsize=None)                    # maxsize = limit zapamietanych wynikow, None = bez limitu
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n-1) + fib(n-2)
+
+print(fib(40))                              # 102334155
+
+# sprawdzenie statystyk cache
+print(fib.cache_info())                     # CacheInfo(hits=38, misses=41, maxsize=None, currsize=41)
+# misses=41   tyle razy wyniku nie bylo w pamieci i funkcja liczyla od nowa (fib(0) ... fib(40))
+# hits=38     tyle razy wynik byl juz w pamieci i zostal z niej wziety
+# maxsize     limit pamieci, None = bez limitu
+# currsize    ile wynikow siedzi teraz w pamieci
+# razem 79 wywolan, a bez cache fib(40) wywolalby sie ponad 300 milionow razy
+
+# maxsize z liczba: po przekroczeniu limitu wylatuje wynik najdawniej uzywany
+@lru_cache(maxsize=2)
+def kwadrat_limit(x):
+    print(f'Liczę {x}')
+    return x * x
+
+kwadrat_limit(1)                            # Liczę 1
+kwadrat_limit(2)                            # Liczę 2
+kwadrat_limit(3)                            # Liczę 3   (wynik dla 1 wylatuje z pamieci)
+kwadrat_limit(1)                            # Liczę 1   (liczy od nowa)
+print(kwadrat_limit.cache_info())           # CacheInfo(hits=0, misses=4, maxsize=2, currsize=2)
+
+# pomiar czasu
+import time
+
+@lru_cache(maxsize=None)
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n-1) + fib(n-2)
+
+def fib_zwykly(n):
+    if n < 2:
+        return n
+    return fib_zwykly(n-1) + fib_zwykly(n-2)
+
+start = time.perf_counter()
+fib_zwykly(30)
+bez_cache = time.perf_counter() - start
+
+start = time.perf_counter()
+fib(30)
+z_cache = time.perf_counter() - start
+
+print(f'Bez cache: {bez_cache:.6f} s')      # Bez cache: 0.440961 s   (czasy zaleza od komputera)
+print(f'Z cache:   {z_cache:.6f} s')        # Z cache:   0.000047 s
+print(f'Z cache szybciej {bez_cache / z_cache:.0f} razy')   # Z cache szybciej ok. 9400 razy
+
+# functools.cache (od Pythona 3.9) to krotszy zapis tego samego co lru_cache(maxsize=None)
+from functools import cache
+
+@cache
+def fib_cache(n):
+    if n < 2:
+        return n
+    return fib_cache(n-1) + fib_cache(n-2)
+
+print(fib_cache(40))                        # 102334155
+
+# @lru_cache bez nawiasow dziala od Pythona 3.8, wtedy maxsize=128
+# w starszym kodzie zobaczysz @lru_cache() z nawiasami albo @lru_cache(maxsize=...)
+
+# Pulapka 1: argumenty musza byc niezmienne (hashowalne)
+# liczy sie tez zawartosc: krotka z lista w srodku, np. (1, [2]), tez da TypeError
+@lru_cache
+def suma_cache(liczby):
+    return sum(liczby)
+
+# print(suma_cache([1,2,3]))                # TypeError: unhashable type: 'list'
+print(suma_cache((1,2,3)))                  # 6   krotka dziala, lista nie
+
+# Pulapka 2: cache tylko dla przewidywalnych funkcji
+# ten sam argument musi zawsze dawac ten sam wynik (bez losowania, czasu, odczytu z bazy)
+import random
+
+@lru_cache
+def rzut_kostka():
+    return random.randint(1,6)
+
+print(rzut_kostka(), rzut_kostka(), rzut_kostka())   # np. 4 4 4   losuje tylko raz, potem zwraca to samo
+
+# ##############################################################################
+# ###  ZADANIA 3.6                                                           ###
+# ##############################################################################
+
+# 3.6.1: Dodaj cache do funkcji poniżej i wywołaj kwadrat(4), kwadrat(4), kwadrat(5).
+# Ile razy wypisze się Liczę...? Sprawdź cache_info().
+
+# bez cache
+def kwadrat(x):
+    print("Liczę...")
+    return x * x
+
+print(kwadrat(4))                           # Liczę...  16
+print(kwadrat(4))                           # Liczę...  16
+print(kwadrat(5))                           # Liczę...  25
+
+# z cache
+@lru_cache
+def kwadrat(x):
+    print("Liczę...")
+    return x * x
+
+print(kwadrat(4))                           # Liczę...  16
+print(kwadrat(4))                           # 16   wynik z pamieci, bez Liczę...
+print(kwadrat(5))                           # Liczę...  25
+print(kwadrat.cache_info())                 # CacheInfo(hits=1, misses=2, maxsize=128, currsize=2)
+
+# bez @lru_cache Liczę... wypisze sie 3 razy (kwadrat(4) liczony dwa razy),
+# z @lru_cache tylko 2 razy, bo drugie kwadrat(4) bierze wynik z pamieci
